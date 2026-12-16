@@ -17,7 +17,7 @@ jobs:
     permissions:
       contents: read
 
-      # These permissions are required by guardian/actions-riff-raff...
+      # These permissions are required by guardian/actions-deploy...
       id-token: write # ...to exchange an OIDC JWT ID token for AWS credentials
       pull-requests: write #...to comment on PRs
     steps:
@@ -60,16 +60,12 @@ jobs:
           IMAGE_DIGEST: ${{ steps.publish-image.outputs.imageDigest }}
         run: ./script/ci
 
-      - name: Upload to riff-raff
-        uses: guardian/actions-riff-raff@v4.3.6
+
+      - name: Deploy CloudFormation stack
+        uses: guardian/actions-deploy/cloudformation@create-deploy-action
         with:
-          githubToken: ${{ secrets.GITHUB_TOKEN }}
-          roleArn: ${{ secrets.GU_RIFF_RAFF_ROLE_ARN }}
-          buildNumber: ${{ env.BUILD_NUMBER }}
-          projectName: tools::amiable
-          configPath: cdk/cdk.out/riff-raff.yaml
-          contentDirectories: |
-            cdk.out:
-              - cdk/cdk.out
-            amiable:
-              - dist
+          templateFile: cdk/cdk.out/amiable.template.json
+          stackName: amiable-gucdk-CODE
+          roleArn: ${{ secrets.GU_CLOUDFORMATION_ROLE_ARN }}
+          awsRegion: eu-west-1
+          enableCommenting: true
