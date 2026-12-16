@@ -41,6 +41,10 @@ jobs:
           LAST_TEAMCITY_BUILD=1007
           echo "BUILD_NUMBER=$(( $GITHUB_RUN_NUMBER + $LAST_TEAMCITY_BUILD ))" >> $GITHUB_ENV
 
+      # See https://github.com/github/scripts-to-rule-them-all
+      - name: Run script/ci
+        run: ./script/ci
+
       - name: Publish Image
         uses: guardian/actions-ecr/push@v1.0.1
         id: publish-image
