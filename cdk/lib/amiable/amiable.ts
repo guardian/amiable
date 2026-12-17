@@ -61,7 +61,12 @@ export class Amiable extends GuStack {
           maximumTasks: 1,
         },
         s3Config: getDefaultS3ConfigMount(this, { app }),
-        managedInstancesProps: { },
+        managedInstancesCapacityProviders: {
+          activeProvider: {
+            // Intentionally empty to preserve the existing capacity provider's logical ID and avoid a replacement
+            versionName: "",
+          },
+        },
       },
     });
 
