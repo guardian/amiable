@@ -13,7 +13,6 @@ exports[`The Amiable stack matches the snapshot 1`] = `
       "GuLoadBalancedAppExperimental",
       "GuRepository",
       "GuArtifactsAccountId",
-      "GuRepository",
       "GuLoggingStreamNameParameter",
       "GuHttpsEgressSecurityGroup",
       "GuECSManagedInstanceRoleExperimental",
@@ -304,6 +303,10 @@ exports[`The Amiable stack matches the snapshot 1`] = `
       "Type": "AWS::IAM::Role",
     },
     "ECSInstanceProfileBA4A4DA9": {
+      "DependsOn": [
+        "ECSInstanceRolePolicyD0240271",
+        "ECSManagedInstancesRole1E652558",
+      ],
       "Properties": {
         "Roles": [
           {
@@ -417,8 +420,6 @@ exports[`The Amiable stack matches the snapshot 1`] = `
     },
     "EcsService81FC6EF6": {
       "DependsOn": [
-        "ECSInstanceProfileBA4A4DA9",
-        "ECSManagedInstancesRole1E652558",
         "EcsTaskDefinitionTaskRoleDefaultPolicy1FD2F057",
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
         "ListenerAmiable4B1060D6",
@@ -547,8 +548,6 @@ exports[`The Amiable stack matches the snapshot 1`] = `
     },
     "EcsServiceTaskCountTarget02FCCE22": {
       "DependsOn": [
-        "ECSInstanceProfileBA4A4DA9",
-        "ECSManagedInstancesRole1E652558",
         "EcsTaskDefinitionTaskRoleDefaultPolicy1FD2F057",
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
         "ManagedInstancesCapacityProviderC2946447",
@@ -674,47 +673,73 @@ exports[`The Amiable stack matches the snapshot 1`] = `
             "VersionConsistency": "disabled",
           },
           {
+            "Command": [
+              "/bin/bash",
+              "-c",
+              "mkdir -p /tmp/guardian && printf '%s\\n' "$GU_FLUENT_BIT_PARSERS" > /tmp/guardian/guardian-parsers.conf && printf '%s\\n' "$GU_FLUENT_BIT_CONFIG" > /tmp/guardian/guardian.conf && exec /init/fluent_bit_init_entrypoint.sh",
+            ],
             "Environment": [
               {
-                "Name": "STACK",
-                "Value": "deploy",
+                "Name": "aws_fluent_bit_init_file_1",
+                "Value": "/tmp/guardian/guardian-parsers.conf",
               },
               {
-                "Name": "STAGE",
-                "Value": "CODE",
+                "Name": "aws_fluent_bit_init_file_2",
+                "Value": "/ecs/ecs-metadata.conf",
               },
               {
-                "Name": "APP",
-                "Value": "amiable",
+                "Name": "aws_fluent_bit_init_file_3",
+                "Value": "/tmp/guardian/guardian.conf",
               },
               {
-                "Name": "TASK_NAME",
-                "Value": "amiable",
+                "Name": "OUTPUT_PLUGIN",
+                "Value": "null",
               },
               {
-                "Name": "GU_REPO",
-                "Value": "guardian/amiable",
+                "Name": "GU_FLUENT_BIT_PARSERS",
+                "Value": "
+[PARSER]
+    Name json
+    Format json
+    Time_Key time
+    Time_Format %Y-%m-%dT%H:%M:%SZ",
+              },
+              {
+                "Name": "GU_FLUENT_BIT_CONFIG",
+                "Value": "
+[FILTER]
+    Name modify
+    Match *
+    Rename log message
+
+[FILTER]
+    Name parser
+    Match *
+    Key_Name message
+    Parser json
+    Reserve_Data On
+
+[FILTER]
+    Name modify
+    Match *
+    Add ShippedBy devx-logs
+    Add gu:logging-sidecar sha256:0aa2921b14e44b8f00e057c68a0a3bafb944261a1c5aac36362bf2e1be8bef4d
+    Add stack deploy
+    Add stage CODE
+    Add app amiable
+    Add gu:repo guardian/amiable
+    Add task amiable
+
+[OUTPUT]
+    Name \${OUTPUT_PLUGIN}
+    Match *",
               },
             ],
             "Essential": true,
             "FirelensConfiguration": {
               "Type": "fluentbit",
             },
-            "Image": {
-              "Fn::Join": [
-                "",
-                [
-                  {
-                    "Ref": "ArtifactsAccountId",
-                  },
-                  ".dkr.ecr.eu-west-1.",
-                  {
-                    "Ref": "AWS::URLSuffix",
-                  },
-                  "/guardian/cdk/logging@sha256:32dce4e7a9e628b053ca42c271d7bbdf3697b4980c4612e845a15257c2bd1d99",
-                ],
-              ],
-            },
+            "Image": "public.ecr.aws/aws-observability/aws-for-fluent-bit:init-3.4.11@sha256:0aa2921b14e44b8f00e057c68a0a3bafb944261a1c5aac36362bf2e1be8bef4d",
             "LogConfiguration": {
               "LogDriver": "awslogs",
               "Options": {
@@ -727,7 +752,7 @@ exports[`The Amiable stack matches the snapshot 1`] = `
             },
             "MountPoints": [
               {
-                "ContainerPath": "/init",
+                "ContainerPath": "/tmp",
                 "ReadOnly": false,
                 "SourceVolume": "logging-volume",
               },
@@ -873,30 +898,6 @@ exports[`The Amiable stack matches the snapshot 1`] = `
               "Action": "ecr:GetAuthorizationToken",
               "Effect": "Allow",
               "Resource": "*",
-            },
-            {
-              "Action": [
-                "ecr:BatchCheckLayerAvailability",
-                "ecr:GetDownloadUrlForLayer",
-                "ecr:BatchGetImage",
-              ],
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::Join": [
-                  "",
-                  [
-                    "arn:",
-                    {
-                      "Ref": "AWS::Partition",
-                    },
-                    ":ecr:eu-west-1:",
-                    {
-                      "Ref": "ArtifactsAccountId",
-                    },
-                    ":repository/guardian/cdk/logging",
-                  ],
-                ],
-              },
             },
             {
               "Action": [
@@ -1425,6 +1426,9 @@ exports[`The Amiable stack matches the snapshot 1`] = `
       "Type": "AWS::EC2::SecurityGroupEgress",
     },
     "ManagedInstancesCapacityProviderC2946447": {
+      "DependsOn": [
+        "ECSInstanceProfileBA4A4DA9",
+      ],
       "Properties": {
         "ClusterName": {
           "Ref": "amiableEcsClusterD69CED02",
@@ -1494,6 +1498,7 @@ exports[`The Amiable stack matches the snapshot 1`] = `
               ],
             },
           },
+          "PropagateTags": "CAPACITY_PROVIDER",
         },
         "Tags": [
           {
@@ -2552,7 +2557,6 @@ exports[`The Amiable stack matches the snapshot 2`] = `
       "GuLoadBalancedAppExperimental",
       "GuRepository",
       "GuArtifactsAccountId",
-      "GuRepository",
       "GuLoggingStreamNameParameter",
       "GuHttpsEgressSecurityGroup",
       "GuECSManagedInstanceRoleExperimental",
@@ -2844,6 +2848,10 @@ exports[`The Amiable stack matches the snapshot 2`] = `
       "Type": "AWS::IAM::Role",
     },
     "ECSInstanceProfileBA4A4DA9": {
+      "DependsOn": [
+        "ECSInstanceRolePolicyD0240271",
+        "ECSManagedInstancesRole1E652558",
+      ],
       "Properties": {
         "Roles": [
           {
@@ -2957,8 +2965,6 @@ exports[`The Amiable stack matches the snapshot 2`] = `
     },
     "EcsService81FC6EF6": {
       "DependsOn": [
-        "ECSInstanceProfileBA4A4DA9",
-        "ECSManagedInstancesRole1E652558",
         "EcsTaskDefinitionTaskRoleDefaultPolicy1FD2F057",
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
         "ListenerAmiable4B1060D6",
@@ -3087,8 +3093,6 @@ exports[`The Amiable stack matches the snapshot 2`] = `
     },
     "EcsServiceTaskCountTarget02FCCE22": {
       "DependsOn": [
-        "ECSInstanceProfileBA4A4DA9",
-        "ECSManagedInstancesRole1E652558",
         "EcsTaskDefinitionTaskRoleDefaultPolicy1FD2F057",
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
         "ManagedInstancesCapacityProviderC2946447",
@@ -3214,47 +3218,73 @@ exports[`The Amiable stack matches the snapshot 2`] = `
             "VersionConsistency": "disabled",
           },
           {
+            "Command": [
+              "/bin/bash",
+              "-c",
+              "mkdir -p /tmp/guardian && printf '%s\\n' "$GU_FLUENT_BIT_PARSERS" > /tmp/guardian/guardian-parsers.conf && printf '%s\\n' "$GU_FLUENT_BIT_CONFIG" > /tmp/guardian/guardian.conf && exec /init/fluent_bit_init_entrypoint.sh",
+            ],
             "Environment": [
               {
-                "Name": "STACK",
-                "Value": "deploy",
+                "Name": "aws_fluent_bit_init_file_1",
+                "Value": "/tmp/guardian/guardian-parsers.conf",
               },
               {
-                "Name": "STAGE",
-                "Value": "PROD",
+                "Name": "aws_fluent_bit_init_file_2",
+                "Value": "/ecs/ecs-metadata.conf",
               },
               {
-                "Name": "APP",
-                "Value": "amiable",
+                "Name": "aws_fluent_bit_init_file_3",
+                "Value": "/tmp/guardian/guardian.conf",
               },
               {
-                "Name": "TASK_NAME",
-                "Value": "amiable",
+                "Name": "OUTPUT_PLUGIN",
+                "Value": "null",
               },
               {
-                "Name": "GU_REPO",
-                "Value": "guardian/amiable",
+                "Name": "GU_FLUENT_BIT_PARSERS",
+                "Value": "
+[PARSER]
+    Name json
+    Format json
+    Time_Key time
+    Time_Format %Y-%m-%dT%H:%M:%SZ",
+              },
+              {
+                "Name": "GU_FLUENT_BIT_CONFIG",
+                "Value": "
+[FILTER]
+    Name modify
+    Match *
+    Rename log message
+
+[FILTER]
+    Name parser
+    Match *
+    Key_Name message
+    Parser json
+    Reserve_Data On
+
+[FILTER]
+    Name modify
+    Match *
+    Add ShippedBy devx-logs
+    Add gu:logging-sidecar sha256:0aa2921b14e44b8f00e057c68a0a3bafb944261a1c5aac36362bf2e1be8bef4d
+    Add stack deploy
+    Add stage PROD
+    Add app amiable
+    Add gu:repo guardian/amiable
+    Add task amiable
+
+[OUTPUT]
+    Name \${OUTPUT_PLUGIN}
+    Match *",
               },
             ],
             "Essential": true,
             "FirelensConfiguration": {
               "Type": "fluentbit",
             },
-            "Image": {
-              "Fn::Join": [
-                "",
-                [
-                  {
-                    "Ref": "ArtifactsAccountId",
-                  },
-                  ".dkr.ecr.eu-west-1.",
-                  {
-                    "Ref": "AWS::URLSuffix",
-                  },
-                  "/guardian/cdk/logging@sha256:32dce4e7a9e628b053ca42c271d7bbdf3697b4980c4612e845a15257c2bd1d99",
-                ],
-              ],
-            },
+            "Image": "public.ecr.aws/aws-observability/aws-for-fluent-bit:init-3.4.11@sha256:0aa2921b14e44b8f00e057c68a0a3bafb944261a1c5aac36362bf2e1be8bef4d",
             "LogConfiguration": {
               "LogDriver": "awslogs",
               "Options": {
@@ -3267,7 +3297,7 @@ exports[`The Amiable stack matches the snapshot 2`] = `
             },
             "MountPoints": [
               {
-                "ContainerPath": "/init",
+                "ContainerPath": "/tmp",
                 "ReadOnly": false,
                 "SourceVolume": "logging-volume",
               },
@@ -3413,30 +3443,6 @@ exports[`The Amiable stack matches the snapshot 2`] = `
               "Action": "ecr:GetAuthorizationToken",
               "Effect": "Allow",
               "Resource": "*",
-            },
-            {
-              "Action": [
-                "ecr:BatchCheckLayerAvailability",
-                "ecr:GetDownloadUrlForLayer",
-                "ecr:BatchGetImage",
-              ],
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::Join": [
-                  "",
-                  [
-                    "arn:",
-                    {
-                      "Ref": "AWS::Partition",
-                    },
-                    ":ecr:eu-west-1:",
-                    {
-                      "Ref": "ArtifactsAccountId",
-                    },
-                    ":repository/guardian/cdk/logging",
-                  ],
-                ],
-              },
             },
             {
               "Action": [
@@ -4090,6 +4096,9 @@ exports[`The Amiable stack matches the snapshot 2`] = `
       "Type": "AWS::EC2::SecurityGroupEgress",
     },
     "ManagedInstancesCapacityProviderC2946447": {
+      "DependsOn": [
+        "ECSInstanceProfileBA4A4DA9",
+      ],
       "Properties": {
         "ClusterName": {
           "Ref": "amiableEcsClusterD69CED02",
@@ -4159,6 +4168,7 @@ exports[`The Amiable stack matches the snapshot 2`] = `
               ],
             },
           },
+          "PropagateTags": "CAPACITY_PROVIDER",
         },
         "Tags": [
           {
