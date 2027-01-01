@@ -56,7 +56,7 @@ val jacksonOverrides = {
   )
 }
 
-val awsSdkVersion = "2.59.9"
+val awsSdkVersion = "2.59.16"
 
 libraryDependencies ++= Seq(
   jdbc,
